@@ -1700,9 +1700,7 @@ class HScriptParser extends hscript.Parser
 				default:
 					if (ops[char])
 					{
-						var opBuf = new StringBuf();
-						opBuf.addChar(char);
-						var op = opBuf.toString();
+						var op = String.fromCharCode(char);
 						
 						while (true)
 						{
@@ -1715,8 +1713,7 @@ class HScriptParser extends hscript.Parser
 								return TOp(op);
 							}
 							var pop = op;
-							opBuf.addChar(char);
-							op = opBuf.toString();
+							op += String.fromCharCode(char);
 							if (!opPriority.exists(op) && opPriority.exists(pop))
 							{
 								if (op == "//" || op == "/*")
