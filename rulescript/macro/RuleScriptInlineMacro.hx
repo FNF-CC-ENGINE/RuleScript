@@ -106,7 +106,8 @@ class RuleScriptInlineMacro
 
 		final fullPath = typeDef.pack.concat([typeDef.name]).join('.');
 
-		if (fullPath.indexOf('flixel.graphics.atlas.HashOrArray') != -1 || fullPath.startsWith('cpp') || fullPath.startsWith('hl')) 
+		if (fullPath.indexOf('flixel.graphics.atlas.HashOrArray') != -1 || fullPath.startsWith('cpp') || fullPath.startsWith('hl')
+			|| fullPath.startsWith('haxe.display.') || fullPath.startsWith('haxe.macro.'))
 			return [];
 
 		final keepPrivates = !fullPath.startsWith('haxe.') && !fullPath.startsWith('sys.');

@@ -602,7 +602,7 @@ class RuleScriptInterp extends hscript.Interp implements IInterp
 		}
 	}
 
-	override function setVar(name:String, v:Dynamic):Dynamic
+	override function setVar(name:String, v:Dynamic)
 	{
 		if (finalVariables.exists(name)) 
 		{
