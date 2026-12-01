@@ -350,8 +350,7 @@ abstract Access(RuleScriptedClass)
 			}
 		}
 
-		initialize(args ?? []);
-		return interp.access.superInstance ?? this;
+		return initialize(args ?? []);
 	}
 
 	@:access(rulescript.RuleScriptAccess)
