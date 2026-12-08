@@ -8,6 +8,7 @@ import rulescript.interps.bytecode.Command;
 import rulescript.interps.bytecode.Converter;
 import rulescript.scriptedClass.RuleScriptedClass;
 import rulescript.scriptedClass.ScriptedConstructor;
+import rulescript.std.SafeType;
 import rulescript.types.Property;
 import rulescript.types.ScriptedAbstract;
 import rulescript.types.ScriptedType;
@@ -1632,8 +1633,11 @@ class BytecodeInterp implements IInterp
 
 	function cnew(cl:String, args:Array<Dynamic>):Dynamic
 	{
-		var c:Dynamic = Type.resolveClass(cl);
+		if (SafeType.isBlockedName(cl))
+			error('Access to type or package "$cl" is blacklisted.');
 
+		var c:Dynamic = resolveType(cl);
+		c ??= Type.resolveClass(cl);
 		c ??= ScriptedTypeUtil.resolveScript(cl);
 		c ??= resolve(cl);
 
@@ -1652,6 +1656,18 @@ class BytecodeInterp implements IInterp
 				default:
 			}
 
+		if (Tools.isClass(c))
+		{
+			try
+			{
+				SafeType.guardClass(cast c);
+			}
+			catch (e:haxe.Exception)
+			{
+				error(e.message);
+			}
+		}
+
 		#if rulescript_use_hl_fixes
 		return Reflect.isFunction(c) ? Tools.__hl_callMethod(c, args) : Tools.isClass(c) ? Tools.__hl_createInstance(c, args) : c;
 		#else
@@ -1659,12 +1675,20 @@ class BytecodeInterp implements IInterp
 		#end
 	}
 
-	function resolveType(path:String)
+	function resolveType(path:String):Dynamic
 	{
-		if (context != null)
-			return context.resolveType(path)
+		if (SafeType.isBlockedName(path))
+			error('Access to type or package "$path" is blacklisted.');
+
+		final resolved:Dynamic = if (context != null)
+			context.resolveType(path)
 		else
-			return Tools.resolveType(path);
+			Tools.resolveType(path);
+
+		if (resolved is Class && SafeType.isBlockedClass(cast resolved))
+			error('Access to type or package "$path" is blacklisted.');
+
+		return resolved;
 	}
 
 	function error(info:String):Dynamic

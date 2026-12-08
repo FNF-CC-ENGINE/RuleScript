@@ -6,6 +6,8 @@ import rulescript.interps.RuleScriptInterp;
 import rulescript.parsers.HxParser;
 import rulescript.parsers.Parser;
 import rulescript.scriptedClass.RuleScriptedClass;
+import rulescript.std.SafeReflect;
+import rulescript.std.SafeType;
 import rulescript.types.ScriptedTypeUtil;
 
 #if (hscript < "2.6.0")
@@ -109,12 +111,12 @@ class RuleScript
 	public static var defaultImports:Map<String, Map<String, Dynamic>> = [
 		'' => [
 			#if hl
-			'Std' => rulescript.std.hl.Std, 'Math' => rulescript.std.hl.Math, 'Reflect' => rulescript.std.hl.Reflect,
+			'Std' => rulescript.std.hl.Std, 'Math' => rulescript.std.hl.Math,
 			#else
-			'Reflect' => Reflect, 'Std' => Std, 'Math' => Math,
+			'Std' => Std, 'Math' => Math,
 			#end
-			#if sys 'Sys' => Sys, #end
-			'Type' => Type,
+			'Type' => SafeType,
+			'Reflect' => SafeReflect,
 			'StringTools' => StringTools,
 			'Date' => Date,
 			'DateTools' => DateTools,
@@ -262,7 +264,35 @@ class RuleScript
 			ast = cast code;
 		}
 
-		return ast != null ? access.execute(ast) : null;
+		if (ast == null)
+			return null;
+
+		final prevList = SafeType.blacklist;
+		final prevCheck = SafeType.checkBlocked;
+		final currentList = blacklistImports;
+
+		SafeType.blacklist = currentList;
+		SafeType.checkBlocked = (path:String) -> SafeType.matches(path, currentList);
+
+		var result:Dynamic = null;
+		try
+		{
+			result = access.execute(ast);
+		}
+		catch (e:Dynamic)
+		{
+			SafeType.blacklist = prevList;
+			SafeType.checkBlocked = prevCheck;
+			#if hl
+			hl.Api.rethrow(e);
+			#else
+			throw e;
+			#end
+		}
+
+		SafeType.blacklist = prevList;
+		SafeType.checkBlocked = prevCheck;
+		return result;
 	}
 
 	/**
@@ -311,20 +341,12 @@ class RuleScript
 	function set_interp(v:IInterp):IInterp
 	{
 		access = v.access;
-		
-		if (Std.isOfType(v, rulescript.interps.RuleScriptInterp)) 
+
+		if (Std.isOfType(v, RuleScriptInterp))
 		{
-			cast(v, rulescript.interps.RuleScriptInterp).allowTypeAccess = (path:String) ->
-			{
-				for (blocked in blacklistImports) 
-				{
-					if (path == blocked || StringTools.startsWith(path, blocked + ".")) 
-						return false;
-				}
-				return true;
-			};
+			cast(v, RuleScriptInterp).allowTypeAccess = (path:String) -> !SafeType.isBlockedName(path);
 		}
-		
+
 		return interp = v;
 	}
 

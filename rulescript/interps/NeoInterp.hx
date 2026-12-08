@@ -10,6 +10,7 @@ import rulescript.interps.neo.NeoCompiler;
 import rulescript.interps.neo.NeoInterpAccess;
 import rulescript.interps.neo.NeoTypes;
 import rulescript.scriptedClass.RuleScriptedClass;
+import rulescript.std.SafeType;
 import rulescript.types.IRuleScriptCustomAccessor;
 import rulescript.types.Property;
 import rulescript.types.ScriptedAbstract;
@@ -822,8 +823,11 @@ class NeoInterp implements IInterp
 
 	function cnew(cl:String, args:Array<Dynamic>):Dynamic
 	{
-		var c:Dynamic = Type.resolveClass(cl);
+		if (SafeType.isBlockedName(cl))
+			error(ECustom('Access to type or package "$cl" is blacklisted.'));
 
+		var c:Dynamic = resolveType(cl);
+		c ??= Type.resolveClass(cl);
 		c ??= ScriptedTypeUtil.resolveScript(cl);
 		c ??= resolve(cl);
 
@@ -841,6 +845,18 @@ class NeoInterp implements IInterp
 					return cast(c, ScriptedAbstract).createInstance(args);
 				default:
 			}
+
+		if (Tools.isClass(c))
+		{
+			try
+			{
+				SafeType.guardClass(cast c);
+			}
+			catch (e:haxe.Exception)
+			{
+				error(ECustom(e.message));
+			}
+		}
 
 		#if rulescript_use_hl_fixes
 		return Reflect.isFunction(c) ? Tools.__hl_callMethod(c, args) : Tools.isClass(c) ? Tools.__hl_createInstance(c, args) : c;
@@ -1041,10 +1057,18 @@ class NeoInterp implements IInterp
 
 	function resolveType(path:String)
 	{
-		if (context != null)
-			return context.resolveType(path)
+		if (SafeType.isBlockedName(path))
+			error(ECustom('Access to type or package "$path" is blacklisted.'));
+
+		final resolved:Dynamic = if (context != null)
+			context.resolveType(path)
 		else
-			return Tools.resolveType(path);
+			Tools.resolveType(path);
+
+		if (resolved is Class && SafeType.isBlockedClass(cast resolved))
+			error(ECustom('Access to type or package "$path" is blacklisted.'));
+
+		return resolved;
 	}
 
 	@:noCompletion
